@@ -8,8 +8,7 @@ use Utils\Agent;
 use Utils\CronJob;
 use Utils\Logger;
 
-// cron agent below is deliberately disabled in this showcase repo
-// #[CronJob(schedule: '0 6 * * 6', scope: 'host')]
+#[CronJob(schedule: '0 6 * * 6', scope: 'host')]
 #[Agent(dbTarget: null)]
 function trim_log_files(): void
 // Keeps the newest 5MB of every log file in REPO_LOG.
@@ -85,8 +84,7 @@ function trim_log_file(string $log_file, int $max_bytes): int
     return $ok ? $size - $length : 0;
 }
 
-// cron agent below is deliberately disabled in this showcase repo
-// #[CronJob(schedule: '0 8 * * 6', scope: 'host')]
+#[CronJob(schedule: '0 8 * * 6', scope: 'host')]
 #[Agent(dbTarget: null)]
 function nix_store_gc(): void
 // Runs nix-store GC, then --optimise unless NIX_GC_OPTIMISE=0.
