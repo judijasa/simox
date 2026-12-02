@@ -100,6 +100,11 @@ function refresh_last_seen($conn, array $keys){
     $conn->prepare($sql)->execute(array_merge(...$keys));
 }
 
+/**
+ * Refresh last_seen on existing rows and insert genuinely-new ones.
+ *
+ * @return int rows actually inserted (new unique keys only).
+ */
 function persist_snapshots($conn, $jobs, $source = 'publico'){
     $rows = [];
     $keys = [];
@@ -123,7 +128,7 @@ function persist_snapshots($conn, $jobs, $source = 'publico'){
         ];
         $keys[] = [$job['id'], $source, $fecha_inscripcion];
     }
-    if ($rows === []) return;
+    if ($rows === []) return 0;
 
     // Two statements, not one upsert: a single `INSERT … ON DUPLICATE KEY
     // UPDATE` would evaluate `NEXT VALUE FOR` eagerly for every offered row and
@@ -141,7 +146,7 @@ function persist_snapshots($conn, $jobs, $source = 'publico'){
     // Then insert only genuinely-new rows; the guard consumes a sequence id
     // only for rows actually inserted (id carries no default, so a naive
     // writer would fail 1364 — the guard is what stops sequence burn).
-    GuardedInsert::insert(
+    return GuardedInsert::insert(
         $conn,
         'empleo_snapshot',
         ['id', 'opec', 'source', 'empleo', 'estado_inscripcion', 'favorito',

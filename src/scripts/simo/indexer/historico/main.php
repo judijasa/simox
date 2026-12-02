@@ -33,10 +33,6 @@ function historico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, 
 
     $base_api_request = $base_url . '/empleos/ofertaPublica/historico/?size=' . $jobs_per_page;
 
-    // Distinct historico rows before/after: the delta is this pass's new-row
-    // count, so a re-run that reports 0 confirms the archive is fully consumed.
-    $before = count_historico_rows($conn);
-
     $total_saved = 0;
     $start_time = time();
     $timed_out = false;
@@ -56,9 +52,9 @@ function historico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, 
             // The pending batch was never flushed; persist it so resuming at
             // this page does not silently drop it (idempotent via the unique key).
             if ($batch_size > 0) {
-                persist_snapshots($conn, $batch, 'historico');
-                $total_saved += $batch_size;
-                Logger::info("Saved the pending $batch_size historico jobs ($total_saved total this pass).");
+                $saved = persist_snapshots($conn, $batch, 'historico');
+                $total_saved += $saved;
+                Logger::info("Saved the pending $saved historico jobs ($total_saved total this pass).");
             }
             throw $e;
         }
@@ -72,9 +68,9 @@ function historico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, 
         $batch_size = $batch_size + $added_jobs_n;
 
         if ($batch_size >= $batch_size_limit) {
-            persist_snapshots($conn, $batch, 'historico');
-            $total_saved += $batch_size;
-            Logger::info("Saved $batch_size historico jobs ($total_saved total, page $page).");
+            $saved = persist_snapshots($conn, $batch, 'historico');
+            $total_saved += $saved;
+            Logger::info("Saved $saved historico jobs ($total_saved total, page $page).");
             $batch = [];
             $batch_job_ids = [];
             $batch_size = 0;
@@ -83,24 +79,22 @@ function historico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, 
 
     // Flush the final partial batch (empty page or timeout).
     if ($batch_size > 0) {
-        persist_snapshots($conn, $batch, 'historico');
-        $total_saved += $batch_size;
-        Logger::info("Saved $batch_size historico jobs ($total_saved total, page ".($page - 1).").");
+        $saved = persist_snapshots($conn, $batch, 'historico');
+        $total_saved += $saved;
+        Logger::info("Saved $saved historico jobs ($total_saved total, page ".($page - 1).").");
     }
 
     if ($timed_out) {
         Logger::info("WARNING: timeout stopped historico crawl at page $page — resume with start_page=$page.");
     }
 
-    $after = count_historico_rows($conn);
-    $new_rows = $after - $before;
     if ($start_page > 0) {
         // A resumed pass only covers the tail, so it must not print the
         // completion signal: only a pass from page 0 proves completeness.
-        Logger::info("Historico pass (resumed at page $start_page) complete: $new_rows new rows ($after total). "
+        Logger::info("Historico pass (resumed at page $start_page) complete: $total_saved new rows. "
             . "Only a pass from page 0 confirms the archive is fully consumed.");
     } else {
-        Logger::info("Historico pass complete: $new_rows new rows ($after total). "
+        Logger::info("Historico pass complete: $total_saved new rows. "
             . "Re-run until this reports 0 new rows to confirm the archive is fully consumed.");
     }
 }
@@ -123,9 +117,4 @@ function get_page_with_retries($base_api_request, $page, $retries = 2, $delay = 
             sleep($wait);
         }
     }
-}
-
-function count_historico_rows($conn){
-    $stmt = $conn->query("SELECT COUNT(*) FROM empleo_snapshot WHERE source = 'historico'");
-    return (int)$stmt->fetchColumn();
 }

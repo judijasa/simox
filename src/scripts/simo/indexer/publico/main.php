@@ -58,9 +58,9 @@ function publico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, $t
         $batch_size = $batch_size + $added_jobs_n;
 
         if ($batch_size >= $batch_size_limit) {
-            persist_snapshots($conn, $batch);
-            $total_saved += $batch_size;
-            Logger::info("Saved $batch_size jobs ($total_saved total, page $page).");
+            $saved = persist_snapshots($conn, $batch);
+            $total_saved += $saved;
+            Logger::info("Saved $saved jobs ($total_saved total, page $page).");
             $batch = [];
             $batch_job_ids = [];
             $batch_size = 0;
@@ -69,9 +69,9 @@ function publico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, $t
 
     // Flush the final partial batch (empty page or timeout).
     if ($batch_size > 0) {
-        persist_snapshots($conn, $batch);
-        $total_saved += $batch_size;
-        Logger::info("Saved $batch_size jobs ($total_saved total, page ".($page - 1).").");
+        $saved = persist_snapshots($conn, $batch);
+        $total_saved += $saved;
+        Logger::info("Saved $saved jobs ($total_saved total, page ".($page - 1).").");
     }
 
     if ($timed_out) {
@@ -79,7 +79,7 @@ function publico_indexer($conn, $base_url, $batch_size_limit, $jobs_per_page, $t
     }
 
     if ($total_saved == 0) {
-        Logger::info("Nothing to save. Skipping db insertion.");
+        Logger::info("No new jobs saved this run.");
     }
 
     ch_counter('jobs_saved', $total_saved);
