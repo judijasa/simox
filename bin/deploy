@@ -36,6 +36,9 @@
 #                         # short name or its ZeroTier IP
 set -euo pipefail
 
+# Deploy log palette (shared): log_error/log_warn/log_ok/log_info.
+. "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+
 # Run from the repo root (vendor/bin/deploy and etc/* are relative to it).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -53,11 +56,11 @@ for arg in "$@"; do
   fi
 done
 if [ "$count" -eq 0 ]; then
-  echo "deploy: no target defined — require 'all' or a host (short name or ZeroTier IP)" >&2
+  log_error "deploy: no target defined — require 'all' or a host (short name or ZeroTier IP)" >&2
   exit 1
 fi
 if [ "$count" -gt 1 ]; then
-  echo "deploy: at most one target may be given" >&2
+  log_error "deploy: at most one target may be given" >&2
   exit 1
 fi
 if [ "$wanted" = "all" ]; then
@@ -82,13 +85,13 @@ for _f in $shipped; do
     [ -f "etc/$_f" ] || missing="${missing:+$missing }$_f"
 done
 if [ -n "$missing" ]; then
-    printf 'deploy: private file(s) absent from etc/ (not shipped):%s\n' "$missing" >&2
+    log_warn "deploy: private file(s) absent from etc/ (not shipped):$missing" >&2
     printf 'Continue (e.g. no database provisioned yet)? [y/N] ' >&2
     answer=""
     read -r answer || true
     case "$answer" in
         [yY]|[yY][eE][sS]) ;;
-        *) echo 'deploy: aborted — absent private file(s) not confirmed.' >&2; exit 1 ;;
+        *) log_error 'deploy: aborted — absent private file(s) not confirmed.' >&2; exit 1 ;;
     esac
 fi
 
@@ -138,6 +141,9 @@ post_deploy_one() {
     bin/deploy-steps/server-side-post-deploy.sh"
 }
 
+# Count the hosts whose consumer post-deploy step ran: the run closes with its
+# own success marker, since the framework's summary covers its pipeline only.
+done_hosts=0
 if [ -n "$wanted" ]; then
   matched=""
   while IFS='=' read -r host tags; do
@@ -145,19 +151,22 @@ if [ -n "$wanted" ]; then
     if [ "$host" = "$wanted" ]; then
       post_deploy_one "$host" "$tags"
       matched=1
+      done_hosts=$((done_hosts + 1))
       break
     fi
   done < <(read_prod_roster)
   # `wanted` is already a roster key (step 2), so this cannot happen; fail
   # loudly rather than let the post-deploy step go missing.
   if [ -z "$matched" ]; then
-    echo "deploy: '$wanted' is missing from the roster output;" \
-      "aborting instead of skipping its post-deploy step" >&2
+    log_error "deploy: '$wanted' is missing from the roster output; aborting instead of skipping its post-deploy step" >&2
     exit 1
   fi
 else
   while IFS='=' read -r host tags; do
     [ -n "$host" ] || continue
     post_deploy_one "$host" "$tags"
+    done_hosts=$((done_hosts + 1))
   done < <(read_prod_roster)
 fi
+
+log_ok "deploy: post-deploy steps completed on $done_hosts host(s)." >&2

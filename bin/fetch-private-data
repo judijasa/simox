@@ -41,11 +41,14 @@
 
 set -euo pipefail
 
+# Deploy log palette (shared): log_error/log_warn/log_ok/log_info.
+. "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+
 ROOT="$(cd "${1:-$PWD}" && pwd)"
 SOURCE_FILE="$ROOT/.private-source"
 
 if [[ ! -f "$SOURCE_FILE" ]]; then
-    echo "fetch-private-data: no $SOURCE_FILE — nothing to fetch (the repo stays on its committed templates)." >&2
+    log_info "fetch-private-data: no $SOURCE_FILE — nothing to fetch (the repo stays on its committed templates)." >&2
     exit 0
 fi
 
@@ -55,7 +58,7 @@ set -a
 set +a
 
 if [[ -z "${PRIVATE_DATA_GIT:-}" ]]; then
-    echo "fetch-private-data: $SOURCE_FILE sets no PRIVATE_DATA_GIT (required)." >&2
+    log_error "fetch-private-data: $SOURCE_FILE sets no PRIVATE_DATA_GIT (required)." >&2
     exit 1
 fi
 
@@ -92,7 +95,7 @@ mkdir -p "$ROOT/etc"
 copied=""
 for f in "${REQUIRED_FILES[@]}"; do
     if ! copy_file "$f"; then
-        echo "fetch-private-data: private source $SOURCE_DIR has no $f (required)." >&2
+        log_error "fetch-private-data: private source $SOURCE_DIR has no $f (required)." >&2
         exit 1
     fi
 done
@@ -100,10 +103,10 @@ done
 # ships none. Warn here; the deploy wrapper confirms the absence before it
 # ships (the framework skips an absent DEPLOY_PRIVATE_FILES name).
 if ! copy_file reuter.ini; then
-    echo "fetch-private-data: private source $SOURCE_DIR has no reuter.ini (no database provisioned yet — the deploy will confirm)." >&2
+    log_warn "fetch-private-data: private source $SOURCE_DIR has no reuter.ini (no database provisioned yet — the deploy will confirm)." >&2
 fi
 for f in "${OPTIONAL_FILES[@]}"; do
     copy_file "$f" || true
 done
 
-echo "    Materialized into $ROOT/etc/:$copied"
+log_info "    Materialized into $ROOT/etc/:$copied"

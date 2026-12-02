@@ -156,12 +156,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/judijasa/php_daas_framework.git",
-                "reference": "3473021868602e18e279ac82054e7185aa57f162"
+                "reference": "93fc155998646b91843903300296f46e35dbc26e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/judijasa/php_daas_framework/zipball/3473021868602e18e279ac82054e7185aa57f162",
-                "reference": "3473021868602e18e279ac82054e7185aa57f162",
+                "url": "https://api.github.com/repos/judijasa/php_daas_framework/zipball/93fc155998646b91843903300296f46e35dbc26e",
+                "reference": "93fc155998646b91843903300296f46e35dbc26e",
                 "shasum": ""
             },
             "require": {
@@ -224,7 +224,7 @@
                 "source": "https://github.com/judijasa/php_daas_framework/tree/main",
                 "issues": "https://github.com/judijasa/php_daas_framework/issues"
             },
-            "time": "2026-12-02T15:08:37+00:00"
+            "time": "2026-12-02T16:46:26+00:00"
         },
         {
             "name": "phpcasperjs/phpcasperjs",
